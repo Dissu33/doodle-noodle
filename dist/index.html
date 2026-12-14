@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5">
+<meta name="theme-color" content="#66d7c8">
+<title>Doodle Pond · Finish the squiggle</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="frog.svg">
+</head>
+<body>
+<div id="water" aria-hidden="true"></div>
+<div id="pool" hidden></div>
+<header>
+  <div class="brand"><img src="frog.svg" alt="">Doodle Pond</div>
+  <nav>
+    <button id="friends" data-icon="duo" aria-label="Play together"><span>Play together</span></button>
+    <button id="pond" data-icon="waves" aria-label="My pond"><span>My pond</span></button>
+    <button id="sound" data-icon="mute" class="circle" aria-label="Turn sound on" title="Turn sound on"></button>
+    <button id="help" data-icon="help" class="circle" aria-label="How to play" title="How to play"></button>
+  </nav>
+</header>
+<main id="desk">
+ <section id="paper">
+  <div class="tape"></div>
+  <h1><span id="prompt">Finish the squiggle</span></h1>
+  <p id="hint">Turn this line into anything you like.</p>
+  <div id="drawing">
+    <canvas id="ink" aria-label="Drawing paper. Draw here using touch, a pen or a mouse."></canvas>
+    <i id="cursor" hidden></i>
+  </div>
+  <div class="row">
+    <button id="undo" data-icon="undo" aria-label="Undo" title="Undo (Ctrl Z)"></button>
+    <button id="redo" data-icon="redo" aria-label="Redo" title="Redo (Ctrl Y)"></button>
+    <button id="clear" data-icon="trash" aria-label="Clear drawing" title="Clear drawing"></button>
+    <button id="shuffle" data-icon="shuffle">New squiggle</button>
+  </div>
+ </section>
+ <div id="tools">
+  <div class="box">
+    <div id="colors"></div>
+    <button id="eraser" aria-label="Eraser" title="Eraser"><svg width="34" height="44" viewBox="0 0 34 44"><g transform="rotate(24,17,22)" stroke="#6c5160" stroke-width="1.5"><rect x="6" y="4" width="22" height="35" rx="5" fill="#ff9e9d"/><path d="M22 5V38" stroke="#db7973" stroke-width="3"/><path d="M5 16H29V32H5Z" fill="#e6f1ec"/><path d="M22 17h6v14h-6" fill="#b8d3d0" stroke="none"/></g></svg></button>
+    <button id="size" aria-label="Change brush size" title="Brush size" aria-expanded="false"><i></i></button>
+  </div>
+  <div id="sizes" hidden></div>
+  <button id="float" class="primary" data-icon="sparkle"><span>Let it float</span></button>
+ </div>
+</main>
+<div id="view" hidden>
+  <div id="empty" class="panel" hidden><img src="frog.svg" alt=""><h2>A quiet little pond</h2><p>Finish a squiggle and let it float here.</p></div>
+  <div id="pondtools"><div class="tip">Drag a doodle or tap to play its melody.</div><button id="again" class="primary" data-icon="pencil">Draw again</button></div>
+</div>
+<dialog id="popup"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="game.js"></script>
+</body></html>
