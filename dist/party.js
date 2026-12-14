@@ -121,7 +121,7 @@ online.onclick=()=>showEntry(inviteCode());
 const oldHelp=$('help').onclick;
 $('help').onclick=()=>{
  if(!state)return oldHelp();
- modal('Draw & guess','The host chooses the level. Each player draws once. Guess the exact word in chat to earn 50–100 points based on time left. The artist gets 30 points per correct guess. Easy and Medium show the first letter near the end. Tap a player to mute them on your device. Keep personal details out of chat.',[['Got it',()=>{},true]])
+ modal('Draw & guess','The host chooses the level. Each player draws once per round for three rounds. Scores carry over. Guess the exact word in chat to earn 50–100 points based on time left. The artist gets 30 points per correct guess. Easy and Medium show the first letter near the end. Tap a player to mute them on your device. Keep personal details out of chat.',[['Got it',()=>{},true]])
 };
 async function copy(text,what){
  try{await navigator.clipboard.writeText(text);note(what+' copied.')}
@@ -289,7 +289,7 @@ function layout(){
   $('rankings').replaceChildren();
   const best=ranking.filter(p=>p.score===ranking[0].score);
   $('welcomeTitle').textContent=final?(best.length>1?'It’s a tie!':best[0].name+' wins!'):'Draw & guess';
-  $('welcomeText').textContent=final?'Final scores · '+s.level:s.players.length<2?'Share the invite or room code with a friend.':host?'Everyone gets one turn to draw.':'Waiting for the host to start.';
+  $('welcomeText').textContent=final?'Final scores · '+s.level:s.players.length<2?'Share the invite or room code with a friend.':host?'Three rounds · Everyone draws three times.':'Three rounds · Waiting for the host.';
   if(final)for(const p of ranking){let b=make('span',p.name+' · '+p.score);$('rankings').append(b)}
   levelOptions($('levels'),s.level,host?v=>queue('level',{level:v}):null);
   $('startMatch').hidden=!host;$('startMatch').disabled=s.players.length<2;
@@ -297,12 +297,12 @@ function layout(){
   if(!host&&final)$('welcomeText').textContent+=' · Waiting for the host';
  }else{
   const mine=s.artist===s.me,reveal=s.phase==='reveal';
-  $('turn').textContent='Round '+s.turn+' / '+s.total+' · '+(reveal?'Reveal':mine?'Your turn':(artist?.name||'Friend')+' draws');
+  $('turn').textContent='Round '+s.lap+'/'+s.rounds+' · Turn '+s.turn+'/'+s.total+' · '+(reveal?'Reveal':mine?'Your turn':(artist?.name||'Friend')+' draws');
   $('clue').textContent=(reveal?'It was ':mine?'Draw ':me.won?'You got it! ':'')+s.word;
   $('clue').classList.toggle('masked',!mine&&!reveal&&!me.won);
   $('artTools').hidden=!mine||reveal;canvas.classList.toggle('drawable',mine&&!reveal);
   $('roundTip').hidden=mine&&!reveal;
-  $('roundTip').textContent=reveal?(s.turn===s.total?'Final scores coming up…':'Next artist coming up…'):me.won?'Solved! Keep the answer secret.':'Type your guess in the room chat.';
+  $('roundTip').textContent=reveal?(s.lastTurn?'Final scores coming up…':'Next artist coming up…'):me.won?'Solved! Keep the answer secret.':'Type your guess in the room chat.';
   requestAnimationFrame(fitCanvas)
  }
 }
