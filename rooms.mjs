@@ -4,6 +4,7 @@ const levels = {
  medium: [60, 'bicycle guitar penguin elephant rocket snowman cupcake dolphin butterfly camera umbrella popcorn volcano airplane turtle watermelon lighthouse mushroom octopus jellyfish pineapple cactus submarine mermaid skateboard kangaroo suitcase peacock sandwich campfire snowflake windmill tractor castle headphones teapot dinosaur toaster coconut'.split(' ')],
  hard: [40, ['hot air balloon','traffic jam','solar eclipse','roller coaster','treasure map','scuba diving','time machine','shooting star','magic trick','birthday party','northern lights','water cycle','flying carpet','space station','tug of war','science fair','power cut','street food','school bus','skipping rope','food delivery','bubble bath','video call','rain dance','sleepwalking','fire escape','mountain climbing','hide and seek','ice skating','ice cream truck','ferris wheel','basketball hoop','rainforest','water slide','fortune cookie','alarm clock']]
 };
+const roundsPerMatch=3;
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const pick=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const randomCode=()=>Array.from({length:6},()=>alphabet[pick(alphabet.length)]).join('');
@@ -35,7 +36,19 @@ function finish(r,now){
  if(r.phase!=='playing')return;
  r.phase='reveal';r.end=now+6000;message(r,'The word was '+r.word+'.')
 }
+// A round gives each remaining player one turn. The existing r.round is a
+// monotonic turn ID used to reject stale guesses and strokes, even on rematch.
+function hasNextArtist(r){
+ return r.order.slice(r.index+1).some(id=>r.players.some(p=>p.id===id))
+}
 function advance(r,now){
+ r.lap??=1;
+ if(!hasNextArtist(r)&&r.lap<roundsPerMatch){
+  r.lap++;
+  r.order=r.players.map(p=>p.id);
+  r.index=-1;
+  message(r,'Round '+r.lap+' of '+roundsPerMatch+'.')
+ }
  do{r.index++}while(r.index<r.order.length&&!r.players.some(p=>p.id===r.order[r.index]));
  if(r.index>=r.order.length){
   r.phase='final';r.end=0;r.artist=null;
@@ -105,7 +118,7 @@ function action(r,p,b,now){
    r.level=b.level;break;
   case 'start':
    requireThat(p.id===r.host&&['lobby','final'].includes(r.phase)&&r.players.length>=2,'The host needs 2–8 players to start.');
-   r.order=r.players.map(v=>v.id);r.index=-1;
+   r.order=r.players.map(v=>v.id);r.index=-1;r.lap=1;
    r.players.forEach(v=>{v.score=0});advance(r,now);break;
   case 'chat':chat(r,p,b,now);break;
   case 'draw':draw(r,p,b,now);break;
@@ -124,7 +137,8 @@ function snapshot(r,p,now,b,code){
  const visible=r.phase!=='playing'||isArtist||p.won;
  const hint=Array.from(r.word,(c,i)=>c===' '?' / ':i===0&&r.end-now<seconds*350&&r.level!=='hard'?c:'_').join(' ');
  return {code,now,me:p.id,host:r.host,level:r.level,phase:r.phase,artist:r.artist,seconds,
-  round:r.round,turn:r.index+1,total:r.order.length,end:r.end,word:visible?r.word:hint,
+  round:r.round,lap:r.lap??1,rounds:roundsPerMatch,turn:r.index+1,total:r.order.length,
+  lastTurn:r.lap===roundsPerMatch&&!hasNextArtist(r),end:r.end,word:visible?r.word:hint,
   players:r.players.map(({id,name,score,won})=>({id,name,score,won})),
   serial:r.serial,messages:b.serial===r.serial?undefined:r.messages,
   drawing:r.drawing,lines:b.drawing===r.drawing?undefined:r.lines}

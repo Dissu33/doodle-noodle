@@ -2,7 +2,7 @@
 
 [Play in your browser](https://doodle-pond-dissu.patientberry4.chatgpt.site)
 
-**Online room** lets 2–8 friends play draw-and-guess on separate devices. Pick a nickname, create a room, and share the invite or six-character code. The host starts the game and everyone gets one turn drawing. Type your guesses in the room chat. Each correct guess earns 50–100 points based on time remaining, and the artist earns 30 points for each person who solves it. Scores reset for a rematch.
+**Online room** lets 2–8 friends play draw-and-guess on separate devices. Pick a nickname, create a room, and share the invite or six-character code. The host starts the game and each player draws once in each of three rounds. Two players get six turns in total. Scores carry over between rounds. Type your guesses in the room chat. Each correct guess earns 50–100 points based on time remaining, and the artist earns 30 points for each person who solves it. Scores reset for a rematch.
 
 | Level | Time per turn | Clue |
 | --- | --- | --- |

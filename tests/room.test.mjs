@@ -37,6 +37,15 @@ test('three separate players, simultaneous chat and guesses, secret word, live s
  tick(6000);const last=await call('sync',c);
  assert.equal(last.artist,c.me);assert.equal(last.turn,3);
  await Promise.all([a,b].map(p=>call('chat',p,{text:last.word,round:last.round})));
+ for(let lap=2;lap<=3;lap++){
+  for(const artist of [a,b,c]){
+   tick(6100);
+   const next=await call('sync',artist);
+   assert.equal(next.phase,'playing');assert.equal(next.artist,artist.me);
+   assert.equal(next.lap,lap);assert.equal(next.lastTurn,lap===3&&artist===c);
+   for(const p of [a,b,c])if(p!==artist)await call('chat',p,{text:next.word,round:next.round})
+  }
+ }
  tick(6100);assert.equal((await call('sync',a)).phase,'final');
  await call('level',a,{level:'hard'});const again=await call('start',a);
  assert.equal(again.seconds,40);assert.ok(again.players.every(p=>!p.score))
@@ -79,4 +88,45 @@ test('eight seats, no late joins, early hint and one score per guesser',async t=
  assert.ok(!other.messages.some(m=>m.text===turn.word));
  assert.equal(other.players[0].score,30);
  await call('leave',guests[4]);await call('join',{code:a.code},{name:'Late'},400)
+});
+
+test('two players alternate six times, with cumulative scores and a clean rematch',async t=>{
+ const {call,tick}=harness(t);
+ const a=await call('create',{}, {level:'medium',name:'Host'});
+ const b=await call('join',{code:a.code},{name:'Guest'});
+ const first=await call('start',a);
+ const words=new Set();
+ for(let i=0;i<6;i++){
+  const [artist,guesser]=i%2?[b,a]:[a,b];
+  const turn=await call('sync',artist);
+  assert.equal(turn.phase,'playing');assert.equal(turn.round,first.round+i);
+  assert.equal(turn.lap,Math.floor(i/2)+1);assert.equal(turn.rounds,3);
+  assert.equal(turn.artist,artist.me);assert.equal(turn.lastTurn,i===5);
+  assert.ok(!words.has(turn.word));words.add(turn.word);
+  assert.ok(turn.players.every(p=>!p.won));
+  const reveal=await call('chat',guesser,{round:turn.round,text:turn.word});
+  assert.equal(reveal.phase,'reveal');
+  tick(6000)
+ }
+ const final=await call('sync',a);
+ assert.equal(final.phase,'final');assert.deepEqual(final.players.map(p=>p.score),[390,390]);
+ const restart=await call('start',a);
+ assert.equal(restart.lap,1);assert.ok(restart.players.every(p=>!p.score));
+ await call('draw',a,{round:first.round,lines:[]},409)
+});
+
+test('departing players lose their future turns without ending the match early',async t=>{
+ const {call,tick}=harness(t);
+ const a=await call('create',{}, {level:'hard',name:'A'});
+ const b=await call('join',{code:a.code},{name:'B'});
+ const c=await call('join',{code:a.code},{name:'C'});
+ await call('start',a);
+ await call('leave',c);
+ for(let i=0;i<6;i++){
+  const turn=await call('sync',i%2?b:a);
+  assert.equal(turn.artist,i%2?b.me:a.me);
+  assert.equal(turn.lastTurn,i===5);
+  tick(40000);await call('sync',a);await call('sync',b);tick(6000)
+ }
+ assert.equal((await call('sync',a)).phase,'final')
 });
