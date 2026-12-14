@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 .env
 .env.*
+*.sqlite*
+node_modules/
+dist/server/
+dist/.openai/

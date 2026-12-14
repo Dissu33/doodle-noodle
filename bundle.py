@@ -6,7 +6,7 @@ def data(name,mime):
 css=(folder/'style.css').read_text()
 for name,mime in [('pond.webp','image/webp'),('nunito.ttf','font/ttf'),('caveat.ttf','font/ttf')]:
     css=css.replace('url('+name+')','url('+data(name,mime)+')')
-html=(folder/'index.html').read_text().replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>')
+html=(folder/'index.html').read_text().replace('<link rel="stylesheet" href="party.css">\n','').replace('<script src="party.js"></script>\n','').replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>')
 js=(folder/'game.js').read_text().replace("if(heading==='How to play'&&location.protocol!=='file:')","if(false)")
 html=html.replace('<script src="game.js"></script>','<script>'+js+'</script>').replace("frog.svg",data('frog.svg','image/svg+xml'))
 for name in ['nunito','caveat']:

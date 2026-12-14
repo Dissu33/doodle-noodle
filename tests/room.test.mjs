@@ -1,0 +1,82 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {roomAPI} from '../rooms.mjs';
+import {localDB} from '../local-db.mjs';
+function harness(t){
+ const db=localDB();t.after(()=>db.close());let now=100000;
+ async function call(action,p={},fields={},status=200){
+  const body={action,code:p.code,token:p.token,round:p.round,...fields};
+  const res=await roomAPI(new Request('https://game.test/api/room',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),db,()=>now);
+  const data=await res.json();assert.equal(res.status,status,JSON.stringify(data));return data
+ }
+ return {call,tick:ms=>now+=ms}
+}
+test('three separate players, simultaneous chat and guesses, secret word, live strokes and rematch',async t=>{
+ const {call,tick}=harness(t);
+ const a=await call('create',{}, {level:'easy',name:'A'});
+ const [b,c]=await Promise.all(['B','C'].map(name=>call('join',{code:a.code},{name})));
+ await call('sync',{code:a.code}, {},403);
+ await call('start',b,{},400);
+ const start=await call('start',a);
+ assert.equal(start.seconds,90);assert.equal(start.end-start.now,90000);
+ const state=await call('sync',b);
+ assert.ok(!JSON.stringify(state).includes(start.word));assert.ok(!JSON.stringify(state).includes(a.token));
+ for(const p of [a,b,c])p.round=start.round;
+ await call('draw',b,{lines:[]},409);
+ const lines=[{p:[25,30,35,45],c:1,w:6}];
+ await Promise.all([call('draw',a,{lines}),call('chat',b,{text:'hello!'}),call('chat',c,{text:'hi'})]);
+ const updated=await call('sync',c);assert.deepEqual(updated.lines,lines);
+ assert.ok(updated.messages.some(m=>m.text==='hello!'));assert.ok(updated.messages.some(m=>m.text==='hi'));
+ tick(3000);
+ const pair=await Promise.all([b,c].map(p=>call('chat',p,{text:start.word.toUpperCase()})));
+ const reveal=await call('sync',a);assert.equal(reveal.phase,'reveal');assert.deepEqual(reveal.players.map(p=>p.score),[60,99,99]);
+ tick(6000);const turn=await call('sync',b);assert.equal(turn.artist,b.me);assert.deepEqual(turn.lines,[]);
+ await call('chat',a,{text:'old round'},400);
+ tick(45000);await call('sync',a);await call('sync',b);await call('sync',c);
+ tick(45000);assert.equal((await call('sync',a)).phase,'reveal');
+ tick(6000);const last=await call('sync',c);
+ assert.equal(last.artist,c.me);assert.equal(last.turn,3);
+ await Promise.all([a,b].map(p=>call('chat',p,{text:last.word,round:last.round})));
+ tick(6100);assert.equal((await call('sync',a)).phase,'final');
+ await call('level',a,{level:'hard'});const again=await call('start',a);
+ assert.equal(again.seconds,40);assert.ok(again.players.every(p=>!p.score))
+});
+test('isolation, hosting, invalid strokes, spam, disconnects and room expiry',async t=>{
+ const {call,tick}=harness(t);
+ const a=await call('create',{}, {level:'medium',name:'A'});
+ const b=await call('join',{code:a.code},{name:'B'});
+ await call('join',{code:a.code},{name:'b'},400);
+ await call('sync',{code:a.code,token:'invalid'}, {},403);
+ const r=await call('start',a);a.round=b.round=r.round;
+ assert.equal(r.seconds,60);await call('draw',a,{lines:[{p:[1,900],c:1,w:6}]},400);
+ await call('chat',a,{text:r.word},400);
+ await call('chat',b,{text:'Hello'});await call('chat',b,{text:'again'},429);
+ const other=await call('create',{}, {level:'hard',name:'C'});
+ assert.ok(!JSON.stringify(other).includes('Hello'));
+ await call('sync',{...b,code:other.code},{},403);
+ const c=await call('sync',a);assert.equal(c.phase,'playing');
+ await call('leave',a);const alone=await call('sync',b);assert.equal(alone.host,b.me);assert.equal(alone.phase,'lobby');
+ const d=await call('join',{code:b.code},{name:'D'});
+ await call('kick',b,{target:d.me});await call('sync',d,{},403);
+ await call('join',{code:b.code},{name:'Z'});tick(76000);assert.equal((await call('sync',b)).players.length,1);
+ tick(7200001);await call('sync',b,{},404)
+})
+test('eight seats, no late joins, early hint and one score per guesser',async t=>{
+ const {call,tick}=harness(t);
+ const a=await call('create',{}, {level:'easy',name:'Host'});
+ const guests=[];
+ for(let i=1;i<8;i++)guests.push(await call('join',{code:a.code},{name:'P'+i}));
+ await call('join',{code:a.code},{name:'TooMany'},400);
+ const turn=await call('start',a);
+ tick(61000);
+ const masked=await call('sync',guests[0]);
+ assert.equal(masked.word[0],turn.word[0]);assert.ok(masked.word.includes('_'));
+ const b=guests[0];b.round=turn.round;
+ const correct=await call('chat',b,{text:turn.word});
+ assert.equal(correct.phase,'playing');assert.equal(correct.players[0].score,30);
+ tick(1000);await call('chat',b,{text:turn.word},400);
+ const other=await call('sync',guests[2]);
+ assert.ok(!other.messages.some(m=>m.text===turn.word));
+ assert.equal(other.players[0].score,30);
+ await call('leave',guests[4]);await call('join',{code:a.code},{name:'Late'},400)
+});
