@@ -27,7 +27,7 @@ stageRoot.innerHTML=`
    <div id="match" hidden>
     <div class="matchHead"><span id="turn"></span><b id="countdown"></b></div>
     <div id="timeline"><i></i></div>
-    <div id="clue"></div>
+    <div id="clue" aria-live="polite" aria-atomic="true"></div>
     <div id="boardSpace"><canvas width="1200" height="750" id="shared" aria-label="Live drawing"></canvas></div>
     <div id="artTools"></div>
     <div id="roundTip"></div>
@@ -121,7 +121,7 @@ online.onclick=()=>showEntry(inviteCode());
 const oldHelp=$('help').onclick;
 $('help').onclick=()=>{
  if(!state)return oldHelp();
- modal('Draw & guess','The host chooses the level. Each player draws once per round for three rounds. Scores carry over. Guess the exact word in chat to earn 50–100 points based on time left. The artist gets 30 points per correct guess. Easy and Medium show the first letter near the end. Tap a player to mute them on your device. Keep personal details out of chat.',[['Got it',()=>{},true]])
+ modal('Draw & guess','The host chooses the level. Each player draws once per round for three rounds. Scores carry over. Guess the exact word in chat to earn 50–100 points based on time left. The artist gets 30 points per correct guess. Blanks fill in over time. Harder levels reveal a smaller share of the word. Tap a player to mute them on your device. Keep personal details out of chat.',[['Got it',()=>{},true]])
 };
 async function copy(text,what){
  try{await navigator.clipboard.writeText(text);note(what+' copied.')}
@@ -314,7 +314,13 @@ function fitCanvas(){
 new ResizeObserver(fitCanvas).observe($('boardSpace'));
 function clock(){
  if(!state?.end)return;
- const ms=Math.max(0,state.end-Date.now()-clockDelta),sec=Math.ceil(ms/1000);
+ const now=Date.now()+clockDelta;
+ const ms=Math.max(0,state.end-now),sec=Math.ceil(ms/1000);
+ if(state.nextHint){
+  const wait=Math.ceil((state.nextHint-now)/1000);
+  const tip=wait>0?'Next letter in '+wait+'s · Guess in chat':'Revealing a letter…';
+  if($('roundTip').textContent!==tip)$('roundTip').textContent=tip
+ }
  $('countdown').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
  $('countdown').classList.toggle('low',sec<=10&&state.phase==='playing');
  $('timeline').firstChild.style.transform='scaleX('+Math.min(1,ms/(state.phase==='reveal'?6000:state.seconds*1000))+')';

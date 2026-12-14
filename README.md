@@ -4,11 +4,13 @@
 
 **Online room** lets 2–8 friends play draw-and-guess on separate devices. Pick a nickname, create a room, and share the invite or six-character code. The host starts the game and each player draws once in each of three rounds. Two players get six turns in total. Scores carry over between rounds. Type your guesses in the room chat. Each correct guess earns 50–100 points based on time remaining, and the artist earns 30 points for each person who solves it. Scores reset for a rematch.
 
-| Level | Time per turn | Clue |
-| --- | --- | --- |
-| Easy | 90 seconds | Familiar objects, late first-letter hint |
-| Medium | 60 seconds | More detailed objects, late first-letter hint |
-| Hard | 40 seconds | Challenging words and phrases, no letter hint |
+| Level | Time per turn | First hint after | Max letters revealed |
+| --- | --- | --- | --- |
+| Easy | 90 seconds | 22.5 seconds | 60% |
+| Medium | 60 seconds | 21 seconds | 50% |
+| Hard | 40 seconds | 20 seconds | One third |
+
+Letters appear one at a time for all guessers. Easy starts with the first letter. Other positions are randomized once per turn. The letter limit rounds up, always leaving at least one blank until you solve the word or the turn ends.
 
 Anyone with the code can join the lobby or a finished match. Share it with people you trust. Select a player to mute their messages locally. The host can also remove players. Keep personal information out of room chat.
 

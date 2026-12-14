@@ -130,3 +130,49 @@ test('departing players lose their future turns without ending the match early',
  }
  assert.equal((await call('sync',a)).phase,'final')
 });
+
+for(const [level,firstDelay,lastDelay,fraction] of [
+ ['easy',22500,67500,0.6],['medium',21000,48000,0.5],['hard',20000,34000,1/3]
+]){
+ test(level+' hints fill one blank at a time and stay synchronized until reveal',async t=>{
+  const {call,tick}=harness(t);
+  const a=await call('create',{}, {level,name:'Artist'});
+  const b=await call('join',{code:a.code},{name:'B'});
+  const c=await call('join',{code:a.code},{name:'C'});
+  const start=await call('start',a);
+  assert.equal(start.nextHint,null);
+  let view=await call('sync',b);
+  const secret=start.word.replaceAll(' ','');
+  const limit=Math.min(secret.length-1,Math.ceil(secret.length*fraction));
+  assert.equal(view.word,Array.from(start.word,x=>x===' '?' / ':'_').join(' '));
+  assert.equal(view.nextHint,start.now+firstDelay);
+  assert.ok(!('hints' in view));
+  for(let n=1;n<=limit;n++){
+   const before=view.word;
+   tick(view.nextHint-view.now-1);
+   assert.equal((await call('sync',c)).word,before);
+   tick(1);
+   view=await call('sync',b);
+   assert.equal((await call('sync',c)).word,view.word);
+   assert.equal((await call('sync',a)).word,start.word);
+   assert.equal(view.word.match(/[a-z]/g).length,n);
+   assert.ok(view.word.includes('_'));
+   if(level==='easy')assert.equal(view.word[0],start.word[0]);
+   const compact=view.word.replace(/[ /]/g,'');
+   for(let i=0;i<compact.length;i++)if(compact[i]!=='_')assert.equal(compact[i],secret[i]);
+   for(let i=0;i<before.length;i++)if(before[i]!=='_')assert.equal(view.word[i],before[i])
+  }
+  assert.equal(view.now,start.now+lastDelay);
+  assert.equal(view.nextHint,null);
+  const solved=await call('chat',b,{round:start.round,text:start.word});
+  assert.equal(solved.word,start.word);assert.equal(solved.phase,'playing');
+  assert.equal((await call('sync',c)).word,view.word);
+  tick(start.end-view.now);
+  const reveal=await call('sync',c);
+  assert.equal(reveal.phase,'reveal');assert.equal(reveal.word,start.word);
+  tick(6000);
+  const fresh=await call('sync',c);
+  assert.equal(fresh.nextHint,fresh.now+firstDelay);
+  assert.doesNotMatch(fresh.word,/[a-z]/)
+ })
+}

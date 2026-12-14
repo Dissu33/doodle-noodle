@@ -31,6 +31,39 @@ function initial(level){
  requireThat(Object.hasOwn(levels,level),'Choose a difficulty.');
  return {level,players:[],phase:'lobby',serial:0,messages:[],order:[],index:-1,round:0,lines:[],drawing:0,end:0,used:[],artist:null,word:''}
 }
+// Keep one reveal order on the server so polling and reconnecting players
+// see the same letters. Spaces don't consume a hint.
+const hintRules={
+ easy:{first:0.25,last:0.75,fraction:0.6},
+ medium:{first:0.35,last:0.8,fraction:0.5},
+ hard:{first:0.5,last:0.85,fraction:1/3}
+};
+function letterPositions(word){
+ return Array.from(word,(_,i)=>i).filter(i=>word[i]!==' ')
+}
+function hintOrder(word,level){
+ const order=letterPositions(word);
+ const fixed=level==='easy'?1:0;
+ for(let i=order.length-1;i>fixed;i--){
+  const j=fixed+pick(i+1-fixed);
+  [order[i],order[j]]=[order[j],order[i]]
+ }
+ return order
+}
+function clue(r,now,seconds){
+ const {first,last,fraction}=hintRules[r.level];
+ const order=r.hints??letterPositions(r.word); // Rooms already playing during an update
+ const limit=Math.min(order.length-1,Math.ceil(order.length*fraction));
+ const mask=Array.from(r.word,c=>c===' '?' / ':'_');
+ let nextHint=null;
+ for(let i=0;i<limit;i++){
+  const portion=first+(last-first)*i/Math.max(1,limit-1);
+  const when=r.end-Math.round(seconds*1000*(1-portion));
+  if(now<when){nextHint=when;break}
+  mask[order[i]]=r.word[order[i]]
+ }
+ return {word:mask.join(' '),nextHint}
+}
 function clearBoard(r){r.lines=[];r.drawing++}
 function finish(r,now){
  if(r.phase!=='playing')return;
@@ -59,6 +92,7 @@ function advance(r,now){
  if(r.used.length>=words.length)r.used=[];
  const available=words.filter(w=>!r.used.includes(w));
  r.word=available[pick(available.length)];r.used.push(r.word);
+ r.hints=hintOrder(r.word,r.level);
  r.phase='playing';r.artist=r.order[r.index];r.round++;r.end=now+seconds*1000;
  clearBoard(r);
  for(const p of r.players)p.won=false;
@@ -135,10 +169,10 @@ function action(r,p,b,now){
 function snapshot(r,p,now,b,code){
  const isArtist=p.id===r.artist,seconds=levels[r.level][0];
  const visible=r.phase!=='playing'||isArtist||p.won;
- const hint=Array.from(r.word,(c,i)=>c===' '?' / ':i===0&&r.end-now<seconds*350&&r.level!=='hard'?c:'_').join(' ');
+ const prompt=visible?{word:r.word,nextHint:null}:clue(r,now,seconds);
  return {code,now,me:p.id,host:r.host,level:r.level,phase:r.phase,artist:r.artist,seconds,
   round:r.round,lap:r.lap??1,rounds:roundsPerMatch,turn:r.index+1,total:r.order.length,
-  lastTurn:r.lap===roundsPerMatch&&!hasNextArtist(r),end:r.end,word:visible?r.word:hint,
+  lastTurn:r.lap===roundsPerMatch&&!hasNextArtist(r),end:r.end,...prompt,
   players:r.players.map(({id,name,score,won})=>({id,name,score,won})),
   serial:r.serial,messages:b.serial===r.serial?undefined:r.messages,
   drawing:r.drawing,lines:b.drawing===r.drawing?undefined:r.lines}
